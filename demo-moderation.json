@@ -1,0 +1,253 @@
+{
+  "_comment": "FAKE queue and reports for judging the Moderation tab with the Demo data switch on (no server). Items have the server's shape (AdminFeedQueueItem, AdminFeedPost, AdminFeedComment, AdminFeedProfile) except: ageMinutes instead of createdAt (the page adds it), and media urls \"demo:<label>:<hue>\" become generated placeholders. Demo decisions only change this page's memory.",
+  "settings": {
+    "post": "pre",
+    "comment": "pre",
+    "nick": "pre",
+    "avatar": "pre",
+    "tagline": "pre"
+  },
+  "queue": [
+    {
+      "id": "3f2a9c10-0001-4000-8000-000000000001",
+      "kind": "post",
+      "priority": 2,
+      "ageMinutes": 12,
+      "filters": {
+        "verdict": "violation",
+        "reasons": [
+          "nudity"
+        ]
+      },
+      "post": {
+        "id": "a1000000-0000-4000-8000-000000000001",
+        "title": "Beach day",
+        "format": "collage",
+        "capsuleType": "day",
+        "country": "PT",
+        "status": "pending",
+        "authorId": "5d7e0001-0000-4000-8000-00000000000a",
+        "authorNick": "mara.sun",
+        "media": [
+          {
+            "kind": "photo",
+            "url": "demo:beach:20",
+            "w": 1200,
+            "h": 900
+          },
+          {
+            "kind": "photo",
+            "url": "demo:dunes:40",
+            "w": 900,
+            "h": 1200
+          }
+        ]
+      },
+      "author": {
+        "userId": "5d7e0001-0000-4000-8000-00000000000a",
+        "nick": "mara.sun",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0002-4000-8000-000000000002",
+      "kind": "comment",
+      "priority": 1,
+      "ageMinutes": 180,
+      "filters": {
+        "verdict": "unchecked",
+        "reasons": []
+      },
+      "comment": {
+        "id": "c2000000-0000-4000-8000-000000000002",
+        "postId": "a1000000-0000-4000-8000-000000000003",
+        "text": "Cheap followers at the link in my profile, DM me",
+        "state": "visible",
+        "authorId": "5d7e0002-0000-4000-8000-00000000000b",
+        "authorNick": "free_pics_22",
+        "reportReason": "spam",
+        "reporterId": "5d7e0003-0000-4000-8000-00000000000c"
+      },
+      "author": {
+        "userId": "5d7e0002-0000-4000-8000-00000000000b",
+        "nick": "free_pics_22",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0003-4000-8000-000000000003",
+      "kind": "post",
+      "priority": 0,
+      "ageMinutes": 95,
+      "filters": {
+        "verdict": "clean",
+        "reasons": []
+      },
+      "post": {
+        "id": "a1000000-0000-4000-8000-000000000002",
+        "title": "Lisbon in 40 seconds",
+        "format": "film",
+        "capsuleType": "day",
+        "country": "PT",
+        "status": "pending",
+        "authorId": "5d7e0004-0000-4000-8000-00000000000d",
+        "authorNick": "tom",
+        "media": [
+          {
+            "kind": "poster",
+            "url": "demo:lisbon:190",
+            "w": 1080,
+            "h": 1920
+          },
+          {
+            "kind": "video",
+            "url": "demo:video",
+            "w": 1080,
+            "h": 1920
+          }
+        ]
+      },
+      "author": {
+        "userId": "5d7e0004-0000-4000-8000-00000000000d",
+        "nick": "tom",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0004-4000-8000-000000000004",
+      "kind": "avatar",
+      "priority": 0,
+      "ageMinutes": 45,
+      "filters": {
+        "verdict": "unsure",
+        "reasons": [
+          "face_unclear"
+        ]
+      },
+      "profile": {
+        "userId": "5d7e0005-0000-4000-8000-00000000000e",
+        "nick": "joao",
+        "nickStatus": "live",
+        "avatar": {
+          "frame": "seal",
+          "bg": "#D6E8FF",
+          "sticker": null,
+          "photoUrl": "demo:face:210"
+        },
+        "avatarStatus": "pending"
+      },
+      "author": {
+        "userId": "5d7e0005-0000-4000-8000-00000000000e",
+        "nick": "joao",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0005-4000-8000-000000000005",
+      "kind": "comment",
+      "priority": 0,
+      "ageMinutes": 25,
+      "filters": {
+        "verdict": "clean",
+        "reasons": []
+      },
+      "comment": {
+        "id": "c2000000-0000-4000-8000-000000000005",
+        "postId": "a1000000-0000-4000-8000-000000000002",
+        "text": "Is that Sintra in the back? Looks like the same hill from last summer!",
+        "state": "pending",
+        "authorId": "5d7e0006-0000-4000-8000-00000000000f",
+        "authorNick": "lev",
+        "reportReason": null,
+        "reporterId": null
+      },
+      "author": {
+        "userId": "5d7e0006-0000-4000-8000-00000000000f",
+        "nick": "lev",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0006-4000-8000-000000000006",
+      "kind": "nick",
+      "priority": 0,
+      "ageMinutes": 60,
+      "filters": {
+        "verdict": "clean",
+        "reasons": []
+      },
+      "profile": {
+        "userId": "5d7e0007-0000-4000-8000-000000000010",
+        "nick": "captain_ana",
+        "nickStatus": "pending",
+        "avatar": {
+          "frame": "seal",
+          "bg": "#FFE6DA",
+          "sticker": "crab",
+          "photoUrl": null
+        },
+        "avatarStatus": "live"
+      },
+      "author": {
+        "userId": "5d7e0007-0000-4000-8000-000000000010",
+        "nick": "captain_ana",
+        "creator": false,
+        "founder": false
+      }
+    },
+    {
+      "id": "3f2a9c10-0009-4000-8000-000000000009",
+      "kind": "tagline",
+      "priority": 0,
+      "ageMinutes": 45,
+      "filters": {
+        "verdict": "clean",
+        "reasons": []
+      },
+      "profile": {
+        "userId": "5d7e0009-0000-4000-8000-00000000000a",
+        "nick": "tomas.roads",
+        "nickStatus": "live",
+        "avatar": {
+          "frame": "seal",
+          "bg": "#FFE6DA",
+          "sticker": "crab"
+        },
+        "avatarStatus": "live",
+        "tagline": "Slow mornings, late ferries",
+        "taglineStatus": "pending"
+      },
+      "author": {
+        "userId": "5d7e0009-0000-4000-8000-00000000000a",
+        "nick": "tomas.roads",
+        "creator": false,
+        "founder": false
+      }
+    }
+  ],
+  "reports": [
+    {
+      "kind": "link",
+      "id": "ab12cd34ef56a7b8",
+      "ageMinutes": 300,
+      "reason": "illegal",
+      "status": "open",
+      "reportersLast24h": 3,
+      "linkStatus": "live"
+    },
+    {
+      "kind": "group",
+      "id": "9f3e1c0a-7b2d-4e5f-8a91-0c2d3e4f5a6b",
+      "ageMinutes": 720,
+      "reason": "nudity",
+      "status": "open",
+      "reportersLast24h": 1,
+      "linkStatus": null
+    }
+  ]
+}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=ad5992b8" />
+  <link rel="stylesheet" href="styles.css?v=8d0faf9e" />
   <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
 <body>
@@ -19,6 +19,11 @@
       <span class="brand-name">My Vacation</span>
       <span class="brand-sub">Admin</span>
     </div>
+    <nav id="tabs" class="seg tabs" role="tablist" aria-label="Sections">
+      <button data-tab="analytics" role="tab">Analytics</button>
+      <button data-tab="crashes" role="tab">Crashes</button>
+      <button data-tab="moderation" role="tab">Moderation<span id="mod-badge" class="tab-badge" hidden></span></button>
+    </nav>
     <div class="topbar-actions">
       <label class="switch" title="Fill every card from bundled fake data">
         <input id="demo-toggle" type="checkbox" />
@@ -32,10 +37,10 @@
   </header>
 
   <div id="demo-banner" class="demo-banner" hidden>
-    <strong>Demo data</strong> — every number on this page is fake, from <code>demo-data.json</code>. Switch “Demo data” off to see real analytics.
+    <strong>Demo data</strong> — every number and queue item on this page is fake, from <code>demo-data.json</code> and <code>demo-moderation.json</code>. Switch “Demo data” off to see real data.
   </div>
 
-  <section class="filters" aria-label="Filters">
+  <section id="filters" class="filters" aria-label="Filters">
     <div class="seg" id="range-seg" role="group" aria-label="Date range">
       <button data-range="today">Today</button>
       <button data-range="7d" class="active">7 d</button>
@@ -58,6 +63,21 @@
     <button id="btn-refresh" class="btn btn-ghost">Refresh</button>
   </section>
 
+  <section id="moderation" class="moderation" aria-label="Moderation" hidden>
+    <div class="mod-bar">
+      <div id="mod-env" class="seg" role="group" aria-label="Server">
+        <button data-env="prod">Prod</button>
+        <button data-env="dev">Dev</button>
+      </div>
+      <span id="mod-status" class="mod-status" role="status"></span>
+      <span class="spacer"></span>
+      <button data-act="refresh" class="btn btn-ghost">Refresh</button>
+    </div>
+    <nav id="mod-kinds" class="kind-tabs" role="tablist" aria-label="Queue"><!-- kind tabs and the Reports tab, from moderation.js --></nav>
+    <section id="mod-modes" class="mod-modes" aria-label="Review mode"><!-- filled from moderation.js --></section>
+    <div id="mod-body"><!-- queue or reports, from moderation.js --></div>
+  </section>
+
   <main id="dashboard" class="dashboard">
     <div id="signin-hint" class="notice" hidden>
       Sign in with the Google account that owns the Firebase project to load real data, or switch on demo data.
@@ -74,8 +94,9 @@
     Data: GA4 Data API (Firebase Analytics) · Crashlytics BigQuery export. Your Google token stays in this tab; the page holds no keys.
   </footer>
 
-  <script src="config.js?v=ad5992b8"></script>
-  <script src="sources.js?v=ad5992b8"></script>
-  <script src="app.js?v=ad5992b8"></script>
+  <script src="config.js?v=8d0faf9e"></script>
+  <script src="sources.js?v=8d0faf9e"></script>
+  <script src="app.js?v=8d0faf9e"></script>
+  <script src="moderation.js?v=8d0faf9e"></script>
 </body>
 </html>

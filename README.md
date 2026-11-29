@@ -1,9 +1,10 @@
 # My Vacation — Admin dashboard
 
 A zero-build static page with product analytics (GA4 / Firebase Analytics) and
-crash health (Crashlytics → BigQuery). No server of our own: the page signs you
-in with Google in the browser and calls Google's APIs with **your** token. It
-holds no keys, so it can live in a public repo.
+crash health (Crashlytics → BigQuery). Analytics need no server of our own: the page
+signs you in with Google in the browser and calls Google's APIs with **your** token.
+The Moderation tab calls the app's `/admin` API, also with your token (see
+[Moderation](#moderation)). The page holds no keys, so it can live in a public repo.
 
 - **Live:** https://recordsmen.github.io/my-vacation-admin/
 - **Source of truth:** this folder. The public repo `Recordsmen/my-vacation-admin`
@@ -13,11 +14,13 @@ holds no keys, so it can live in a public repo.
 
 | File | What it does |
 |------|--------------|
-| `index.html` | Layout: top bar, filters, card host |
-| `config.js` | OAuth client ID, GA4 property, BigQuery tables, console links. Public values only |
+| `index.html` | Layout: top bar with the Analytics · Crashes · Moderation tabs, filters, card host, moderation view |
+| `config.js` | OAuth client ID, GA4 property, BigQuery tables, console links, moderation API (prod/dev). Public values only |
 | `sources.js` | GA4 Data API + BigQuery queries → one `MODEL` object (shape documented at the top) |
-| `app.js` | Filters, Google sign-in, demo mode, rendering of every card |
+| `app.js` | Tabs, filters, Google sign-in, demo mode, rendering of every analytics and crash card |
+| `moderation.js` | The Moderation tab: queue, review modes, decisions, reports (read from `/admin`) |
 | `demo-data.json` | Fake numbers for the **Demo data** switch (30 days per platform; scaled to the range) |
+| `demo-moderation.json` | Fake queue items and reports for the Moderation tab in demo mode |
 | `styles.css` | Golden Hour look: paper / ink / sun, Bricolage Grotesque + Inter |
 
 ## Run locally
@@ -118,6 +121,29 @@ BigQuery dataset (the project owner has both).
 
 For a crash metric, add a query in `crashesFor()` (standard SQL against the
 Crashlytics export schema).
+
+## Moderation
+
+The **Moderation** tab works the feed's review queue of the app's server: posts, comments, nicknames
+and photo avatars waiting for a decision, the review mode per kind, and the open link/group reports
+(read only). It calls the server's `/admin` API with the same Google token the page already holds,
+so you need no key here. The server decides who may moderate:
+
+| Server env var | What it does |
+|----------------|--------------|
+| `MV_ADMIN_EMAILS` | Gmail addresses allowed in, comma separated (case-insensitive). Their verified Google token opens `/admin`. |
+| `MV_ADMIN_GOOGLE_CLIENT_ID` | The OAuth client ID from `config.js` (`clientId`). A token issued to another client is refused. |
+| `MV_FEED_POST_AUTO` | `true` allows posts to be published automatically. Without it "Automatic" for posts is locked. |
+
+The server answers CORS only for `https://recordsmen.github.io` and `http://localhost:8791`. A token
+that isn't an admin's gets 401 ("This Google account isn’t a moderator"). The server logs each admin
+action with the admin's email, never the token.
+
+- **Prod / Dev** in the tab picks `moderationApi.prod` or `moderationApi.dev` in `config.js`; the choice
+  is remembered in `localStorage`.
+- **Demo data** on: the tab reads `demo-moderation.json` and sends nothing. Approve and reject just
+  remove the item from the page's memory; a reload brings the demo queue back.
+- Keys: A approve, R reject (choose a reason first), J / K next / previous. Hotkeys do nothing while you type.
 
 ## Publish
 

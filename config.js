@@ -8,6 +8,14 @@ window.MV_CONFIG = {
   // Platform → Clients). Authorized JavaScript origin: https://recordsmen.github.io
   clientId: "318644605011-p2nt74k28t0pdllk0mo1ah4fbr74qeqg.apps.googleusercontent.com",
 
+  // Moderation tab: the server's /admin API (feed review queue, reports). Prod or
+  // Dev, picked in the tab and remembered. The server accepts this same client ID
+  // (MV_ADMIN_GOOGLE_CLIENT_ID) and the emails in MV_ADMIN_EMAILS.
+  moderationApi: {
+    prod: "https://vacation-api.oliksplit.app",
+    dev: "https://vacation-api-dev.oliksplit.app",
+  },
+
   // GA4 property of the Firebase project (numeric id). Empty = find it at sign-in
   // through the Analytics Admin API (the property linked to firebaseProjectNumber).
   ga4PropertyId: "561854281",

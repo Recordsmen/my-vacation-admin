@@ -18,7 +18,7 @@ const TOKEN_KEY = "mv.admin.token.v1";
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const prefs = Object.assign(
-  { range: "7d", start: "", end: "", platform: "all", includeQa: false, demo: true },
+  { range: "7d", start: "", end: "", platform: "all", includeQa: false, demo: true, tab: "analytics" },
   readJson(localStorage, PREFS_KEY),
 );
 let auth = readJson(sessionStorage, TOKEN_KEY); // { token, exp, email } | null
@@ -168,6 +168,7 @@ async function onToken(resp) {
   if (prefs.demo) { prefs.demo = false; savePrefs(); }
   syncControls();
   load();
+  refreshModeration();
 }
 
 // Sessions saved before `missing` existed: ask Google which scopes the token has.
@@ -188,6 +189,7 @@ function signOut() {
   writeJson(sessionStorage, TOKEN_KEY, null);
   syncControls();
   load();
+  refreshModeration();
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────
@@ -197,7 +199,7 @@ async function load() {
   const range = currentRange();
   $("#range-label").textContent = range.start === range.end ? range.start : `${range.start} → ${range.end}`;
   $("#signin-hint").hidden = prefs.demo || !!auth;
-  if (!prefs.demo && !auth) { $("#cards")?.remove(); return; }
+  if (!prefs.demo && !auth) { $("#cards")?.remove(); $("#cards-crashes")?.remove(); return; }
 
   document.body.classList.add("loading");
   let result;
@@ -376,7 +378,10 @@ function storeHtml() {
 function render(m, errors, range) {
   const share = range.days === 1 ? "today" : `${range.days} days`;
   const crashes = m.crashes || {};
-  const html = [
+  // Two tabs share one load: Analytics (everything but crashes) and Crashes.
+  const crashesHtml = card("Crashes", Object.keys(crashes).map((p) => crashPlatformHtml(p, crashes[p])).join(""), { span: 12, key: "crashes", errors,
+    sub: "Crash-free users = 1 − users with a fatal crash ÷ active users of that version (GA4; test devices as the toggle says). Crashlytics data arrives by daily BigQuery export." });
+  const analyticsHtml = [
     card("Top line", m.topline ? toplineHtml(m.topline) : "", { span: 12, key: "topline", errors,
       sub: `${share} · ${{ all: "Android + iOS", android: "Android", ios: "iOS" }[prefs.platform]}${prefs.includeQa ? " · test devices included" : " · test devices excluded"}` }),
     card("Funnel", m.funnel ? funnelHtml(m.funnel) : "", { span: 7, key: "funnel", errors, empty: m.funnel && !m.funnel[0].users,
@@ -391,8 +396,6 @@ function render(m, errors, range) {
     card("Share links", m.links ? barList(m.links, { order: ["opened", "created", "shared", "revoked", "regenerated", "failed"] }) : "", { key: "links", errors, empty: isEmpty(m.links),
       sub: "Link screen opened → link created → copied / shared / QR; turned off, regenerated, failed. Page views stay on the server." }),
     card("Collage styles viewed", m.collages ? barList(m.collages) : "", { key: "collages", errors, empty: isEmpty(m.collages) }),
-    card("Crashes", Object.keys(crashes).map((p) => crashPlatformHtml(p, crashes[p])).join(""), { span: 12, key: "crashes", errors,
-      sub: "Crash-free users = 1 − users with a fatal crash ÷ active users of that version (GA4; test devices as the toggle says). Crashlytics data arrives by daily BigQuery export." }),
     card("My Vacation+", m.plus ? barList(m.plus, { order: PLUS_EVENTS }) : "", { span: 6, key: "plus", errors, empty: isEmpty(m.plus), sub: "Paywall views and purchases (events)." }),
     card("Group trips", m.groups ? barList(m.groups, { order: GROUP_EVENTS }) : "", { span: 6, key: "groups", errors, empty: isEmpty(m.groups), sub: "Created, join requests, approvals, opened together." }),
     card("Trip Film", m.film ? barList(m.film, { order: FILM_EVENTS }) : "", { span: 6, key: "film", errors, empty: isEmpty(m.film), sub: "Films made, shared and saved." }),
@@ -402,12 +405,47 @@ function render(m, errors, range) {
     card("Vacation types", m.vacationTypes ? barList(m.vacationTypes) : "", { span: 6, key: "vacationTypes", errors, empty: isEmpty(m.vacationTypes), sub: "Vacations created by type." }),
     card("Store numbers", storeHtml(), { span: 12, data: false }),
   ].join("");
-  let host = $("#cards");
-  if (!host) { host = document.createElement("div"); host.id = "cards"; host.className = "cards"; $("#dashboard").append(host); }
-  host.innerHTML = html;
+  for (const [id, html] of [["cards", analyticsHtml], ["cards-crashes", crashesHtml]]) {
+    let host = document.getElementById(id);
+    if (!host) { host = document.createElement("div"); host.id = id; host.className = "cards"; $("#dashboard").append(host); }
+    host.innerHTML = html;
+  }
+  syncTabs();
 }
 
 // ── Controls ─────────────────────────────────────────────────────────────────
+
+const TABS = ["analytics", "crashes", "moderation"];
+
+// Shows the active section: Analytics and Crashes are two parts of the dashboard, Moderation is its own view.
+function syncTabs() {
+  if (!TABS.includes(prefs.tab)) prefs.tab = "analytics";
+  document.querySelectorAll("#tabs button").forEach((b) => {
+    const on = b.dataset.tab === prefs.tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+  const moderating = prefs.tab === "moderation";
+  $("#filters").hidden = moderating;
+  $("#dashboard").hidden = moderating;
+  $("#moderation").hidden = !moderating;
+  const analytics = $("#cards"), crashes = $("#cards-crashes");
+  if (analytics) analytics.hidden = prefs.tab !== "analytics";
+  if (crashes) crashes.hidden = prefs.tab !== "crashes";
+}
+
+function setTab(tab) {
+  prefs.tab = tab;
+  savePrefs();
+  syncTabs();
+  if (tab === "moderation") refreshModeration();
+  else load();
+}
+
+function refreshCurrent() {
+  if (prefs.tab === "moderation") refreshModeration();
+  else load();
+}
 
 function syncControls() {
   document.querySelectorAll("#range-seg button").forEach((b) => b.classList.toggle("active", b.dataset.range === prefs.range));
@@ -459,8 +497,9 @@ function wire() {
     savePrefs(); syncControls(); load();
   });
   $("#qa-toggle").addEventListener("change", (e) => { prefs.includeQa = e.target.checked; savePrefs(); load(); });
-  $("#demo-toggle").addEventListener("change", (e) => { prefs.demo = e.target.checked; savePrefs(); syncControls(); load(); });
-  $("#btn-refresh").addEventListener("click", load);
+  $("#demo-toggle").addEventListener("change", (e) => { prefs.demo = e.target.checked; savePrefs(); syncControls(); load(); refreshModeration(); });
+  $("#tabs").addEventListener("click", (e) => { const t = e.target.closest("button[data-tab]"); if (t) setTab(t.dataset.tab); });
+  $("#btn-refresh").addEventListener("click", refreshCurrent);
   $("#btn-signin").addEventListener("click", signIn);
   $("#btn-signout").addEventListener("click", signOut);
   $("#btn-regrant").addEventListener("click", regrant);
@@ -470,4 +509,5 @@ wire();
 syncControls();
 initAuth();
 checkScopes();
-load();
+syncTabs();
+if (prefs.tab !== "moderation") load(); // the Moderation tab starts itself in moderation.js

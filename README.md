@@ -157,3 +157,10 @@ admin/publish.sh
 
 The script copies this folder into a fresh clone of the Pages repo, commits as
 Recordsmen and pushes. Pages updates in about a minute.
+
+### Creator and founder
+
+Creator status is the owner's own account only (Alex, 2026-12-01). App accounts are anonymous (no email), so the
+rule is kept by who can act: only the admin page, signed in with an address in `MV_ADMIN_EMAILS`, can set **Make
+creator** / **Make founder** (in the author row of a moderation item). Both are audit-logged. "Alex's desk" needs
+both flags.

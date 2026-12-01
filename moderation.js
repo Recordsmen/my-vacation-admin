@@ -10,6 +10,11 @@
 
 const MOD_KINDS = [
   { key: "post", label: "Posts" },
+  { key: "group_veto", label: "Group vetoes" },
+  { key: "veto_pattern", label: "Veto pattern" },
+  // Reports on a post or a profile (feed-release-blockers): Remove (reject with a reason), Dismiss (approve), Ban author.
+  { key: "report", label: "Reports" },
+  { key: "profile_sticker", label: "Trip stickers" },
   { key: "comment", label: "Comments" },
   { key: "nick", label: "Nicknames" },
   { key: "avatar", label: "Photo avatars" },
@@ -25,7 +30,10 @@ const REJECT_LABELS = {
   spam_ad: "Spam or ads",
   child_safety: "Child safety",
   other: "Other",
+  member_objection: "Member objection",
 };
+// Why a group member's veto came to the queue: "my child is in it", a removed member, or the veto limit.
+const VETO_LABELS = { me: "I'm in it", my_child: "My child is in it" };
 const VERDICTS = {
   clean: { cls: "clean", label: "Clean" },
   unsure: { cls: "unsure", label: "Unsure" },
@@ -88,21 +96,34 @@ function mediaSrc(url) {
 }
 
 // What the item is about: post title, comment text, nickname.
+// "Group trip · 5 people · 2 vetoes", the count words in English (the admin page is not localised).
+const groupLine = (g) => `Group trip · ${g.people} ${g.people === 1 ? "person" : "people"} · ${g.vetoes} ${g.vetoes === 1 ? "veto" : "vetoes"}`;
+const nickOf = (u, id) => u?.nick || (id ? `${id.slice(0, 8)}…` : "—");
+
 function titleOf(it) {
+  if (it.pattern) return `${nickOf(it.pattern.vetoer, it.pattern.vetoerId)} → ${nickOf(it.pattern.author, it.pattern.authorId)}`;
   if (it.post) return it.post.title || "(untitled)";
   if (it.cover) return it.cover.nick || "(cover)";
   if (it.profile) return it.kind === "tagline" ? it.profile.tagline || it.profile.nick : it.profile.nick;
+  if (it.sticker) return "Trip sticker";
   const text = it.comment?.text || "";
   return text.length > 70 ? `${text.slice(0, 70)}…` : text;
 }
 function typeOf(it) {
+  if (it.kind === "report") {
+    const reasons = Object.entries(it.filters?.reasons || {}).map(([r, n]) => `${human(r)} ${n}`).join(", ");
+    return `Report · ${it.filters?.reporters ?? 0} ${it.filters?.reporters === 1 ? "person" : "people"}${reasons ? ` · ${reasons}` : ""}`;
+  }
+  if (it.kind === "profile_sticker") return "Trip sticker, in review";
+  if (it.kind === "veto_pattern") return "Veto pattern";
+  if (it.kind === "group_veto") return "Group veto";
   if (it.post) return FORMAT_LABELS[it.post.format] || human(it.post.format);
   if (it.comment) return it.comment.reportReason ? "Reported comment" : "Comment";
   if (it.kind === "tagline") return "Tagline";
   if (it.cover) return "Trip Film cover";
   return it.kind === "avatar" ? "Photo avatar" : "Nickname";
 }
-const authorIdOf = (it) => it.post?.authorId || it.comment?.authorId || it.profile?.userId || it.cover?.userId || "";
+const authorIdOf = (it) => it.post?.authorId || it.comment?.authorId || it.profile?.userId || it.cover?.userId || it.sticker?.userId || "";
 const authorNameOf = (it) => it.post?.authorNick || it.comment?.authorNick || it.profile?.nick || it.cover?.nick || "";
 
 // ── Data ─────────────────────────────────────────────────────────────────────
@@ -236,7 +257,9 @@ function selectSub(sub) {
 async function decide(action) {
   const item = current();
   if (!item || mod.busy) return;
-  if (action === "reject" && !mod.reason) {
+  // A veto pattern's "Dismiss" needs no reason: the server closes it as dismissed.
+  const dismiss = item.kind === "veto_pattern";
+  if (action === "reject" && !dismiss && !mod.reason) {
     mod.status = "Pick a reject reason first.";
     mod.error = true;
     renderModeration();
@@ -253,11 +276,12 @@ async function decide(action) {
     } else {
       await modApi(`/admin/feed/${encodeURIComponent(item.id)}/${action}`, {
         method: "POST",
-        body: action === "reject" ? { reason: mod.reason } : undefined,
+        body: action === "reject" ? { reason: dismiss ? "dismissed" : mod.reason } : undefined,
       });
     }
     mod.queues[mod.kind] = queue().filter((i) => i.id !== item.id);
-    mod.status = action === "approve" ? "Approved." : `Rejected: ${REJECT_LABELS[mod.reason]}.`;
+    const report = item.kind === "report";
+    mod.status = action === "approve" ? (dismiss ? "Veto approved." : report ? "Dismissed." : "Approved.") : dismiss ? "Dismissed." : `Rejected: ${REJECT_LABELS[mod.reason]}.`;
     mod.reason = "";
     mod.busy = false;
     clampIndex();
@@ -293,25 +317,30 @@ async function banAuthor(item) {
   renderModeration();
 }
 
-// Sets or clears the founder flag of the item's author (unlocks the founder-only background). Audit-logged on the server.
-async function toggleFounder(item) {
+// Sets or clears an author flag: `creator` (Creator label, creator backgrounds; the owner's own account only) or
+// `founder` (the founder-only background). Audit-logged on the server.
+const AUTHOR_FLAGS = {
+  creator: { path: "creators", label: "a creator", ask: "That shows the Creator label and unlocks creator backgrounds. Creators are invited by the owner only." },
+  founder: { path: "founders", label: "a founder", ask: "That unlocks the founder-only background for them." },
+};
+
+async function toggleFlag(item, flag) {
   const author = item?.author;
-  if (!author || mod.busy) return;
-  const on = !author.founder;
+  const spec = AUTHOR_FLAGS[flag];
+  if (!author || !spec || mod.busy) return;
+  const on = !author[flag];
   const name = author.nick || "this author";
-  const question = on
-    ? `Make ${name} a founder? That unlocks the founder-only background for them.`
-    : `Remove the founder flag from ${name}?`;
+  const question = on ? `Make ${name} ${spec.label}? ${spec.ask}` : `Remove ${spec.label.replace(/^an? /, "the ")} flag from ${name}?`;
   if (!confirm(question)) return;
   mod.busy = true;
   mod.status = "";
   renderModeration();
   try {
     if (!prefs.demo) {
-      await modApi(`/admin/feed/founders/${encodeURIComponent(author.userId)}`, { method: on ? "POST" : "DELETE" });
+      await modApi(`/admin/feed/${spec.path}/${encodeURIComponent(author.userId)}`, { method: on ? "POST" : "DELETE" });
     }
-    author.founder = on;
-    mod.status = prefs.demo ? `Demo: ${name} would ${on ? "" : "no longer "}be a founder.` : `${name} is ${on ? "" : "no longer "}a founder.`;
+    author[flag] = on;
+    mod.status = prefs.demo ? `Demo: ${name} would ${on ? "" : "no longer "}be ${spec.label}.` : `${name} is ${on ? "" : "no longer "}${spec.label}.`;
     mod.error = false;
   } catch (e) {
     mod.status = modErrorText(e);
@@ -362,7 +391,8 @@ function runAction(act) {
   if (act === "next") return selectIndex(mod.index + 1);
   if (act === "prev") return selectIndex(mod.index - 1);
   if (act === "ban") return banAuthor(current());
-  if (act === "founder") return toggleFounder(current());
+  if (act === "creator") return toggleFlag(current(), "creator");
+  if (act === "founder") return toggleFlag(current(), "founder");
   return decide(act); // approve | reject
 }
 
@@ -383,7 +413,7 @@ function onModKey(e) {
 // ── Rendering ────────────────────────────────────────────────────────────────
 
 function thumbHtml(it) {
-  const src = it.post?.media?.find((m) => m.kind !== "video")?.url || it.profile?.avatar?.photoUrl;
+  const src = it.sticker?.url || it.post?.media?.find((m) => m.kind !== "video")?.url || it.profile?.avatar?.photoUrl;
   return src ? `<img src="${esc(mediaSrc(src))}" alt="">` : esc(initial(authorNameOf(it) || titleOf(it)));
 }
 
@@ -446,7 +476,7 @@ function queueRowHtml(it, i) {
 
 function itemHtml(it) {
   const v = verdictOf(it);
-  const { post, comment, profile } = it;
+  const { post, comment, profile, pattern } = it;
   const reasons = it.filters?.reasons || [];
   const authorId = authorIdOf(it);
   const options = Object.entries(REJECT_LABELS)
@@ -457,6 +487,7 @@ function itemHtml(it) {
         <span class="chip">${esc(typeOf(it))}</span>
         <span class="verdict-pill ${v.cls}">${esc(v.label)}</span>
         ${comment?.reportReason ? `<span class="chip chip-report">Reported: ${esc(human(comment.reportReason))}</span>` : ""}
+        ${it.group ? `<span class="chip">${esc(groupLine(it.group))}</span>` : ""}
         ${it.priority > 0 ? '<span class="chip">Priority</span>' : ""}
       </div>
       <span class="wait">Waiting ${waitFor(it.createdAt)}</span>
@@ -467,21 +498,27 @@ function itemHtml(it) {
     <dl class="facts">
       <dt>Author</dt><dd>${esc(authorNameOf(it) || "—")} <code>${esc(authorId)}</code></dd>
       ${post ? `<dt>Post</dt><dd>${esc(FORMAT_LABELS[post.format] || human(post.format))} · ${esc(human(post.capsuleType))}${post.country ? ` · ${esc(post.country)}` : ""}</dd>` : ""}
+      ${pattern ? `<dt>Pattern</dt><dd>${esc(nickOf(pattern.vetoer, pattern.vetoerId))} vetoed ${esc(nickOf(pattern.author, pattern.authorId))}’s posts ${pattern.count} times in 30 days</dd>` : ""}
+      ${it.kind === "group_veto" ? `<dt>Veto</dt><dd>${esc(VETO_LABELS[it.filters?.reason] || human(it.filters?.reason || ""))} · ${esc(human(it.filters?.standing || ""))} · ${it.filters?.fast ? "already off the Feed" : "waiting for a moderator"}${it.filters?.prior ? ` · ${esc(String(it.filters.prior))} earlier vetoes on this author in 30 days` : ""}</dd>` : ""}
       ${comment ? `<dt>On post</dt><dd><code>${esc(comment.postId)}</code></dd>` : ""}
       ${comment?.reporterId ? `<dt>Reported by</dt><dd><code>${esc(comment.reporterId)}</code></dd>` : ""}
       ${profile ? `<dt>Nickname</dt><dd>${esc(profile.nick)} · ${esc(human(profile.nickStatus))}</dd><dt>Avatar</dt><dd>${esc(human(profile.avatarStatus))}</dd>` : ""}
       ${it.kind === "tagline" && profile ? `<dt>Tagline</dt><dd>${esc(profile.tagline || "—")} · ${esc(human(profile.taglineStatus || "pending"))}</dd>` : ""}
-      ${it.author?.founder ? "<dt>Flags</dt><dd>Founder</dd>" : ""}
+      ${it.author?.creator || it.author?.founder ? `<dt>Flags</dt><dd>${[it.author.creator && "Creator", it.author.founder && "Founder"].filter(Boolean).join(" · ")}</dd>` : ""}
       ${it.cover ? `<dt>Cover</dt><dd>${(it.cover.frames || []).length} frames, looped on the profile · ${esc(human(it.cover.status))}</dd>` : ""}
       <dt>Checks</dt><dd>${esc(v.label)}${reasons.length ? `<ul class="reasons">${reasons.map((r) => `<li>${esc(human(r))}</li>`).join("")}</ul>` : ""}</dd>
     </dl>
     <div class="decide">
-      <label class="reason-field">Reject reason
+      ${pattern ? "" : `<label class="reason-field">Reject reason
         <select id="reject-reason"><option value="">Choose a reason…</option>${options}</select>
-      </label>
+      </label>`}
       <div class="actions">
-        <button class="btn btn-ok" data-act="approve"${mod.busy ? " disabled" : ""}>Approve <kbd>A</kbd></button>
-        <button class="btn btn-danger" data-act="reject"${mod.busy || !mod.reason ? " disabled" : ""}>Reject <kbd>R</kbd></button>
+        ${pattern
+          ? `<button class="btn btn-ok" data-act="approve"${mod.busy ? " disabled" : ""}>Approve veto <kbd>A</kbd></button>
+        <button class="btn btn-danger" data-act="reject"${mod.busy ? " disabled" : ""}>Dismiss <kbd>R</kbd></button>`
+          : `<button class="btn btn-ok" data-act="approve"${mod.busy ? " disabled" : ""}>Approve <kbd>A</kbd></button>
+        <button class="btn btn-danger" data-act="reject"${mod.busy || !mod.reason ? " disabled" : ""}>Reject <kbd>R</kbd></button>`}
+        <button class="btn btn-ghost" data-act="creator"${mod.busy || !it.author ? " disabled" : ""}>${it.author?.creator ? "Remove creator" : "Make creator"}</button>
         <button class="btn btn-ghost" data-act="founder"${mod.busy || !it.author ? " disabled" : ""}>${it.author?.founder ? "Remove founder" : "Make founder"}</button>
         <button class="btn btn-ghost" data-act="ban"${mod.busy || !authorId ? " disabled" : ""}>Ban author</button>
         <span class="spacer"></span>
@@ -522,7 +559,7 @@ function reportsHtml() {
 
 function syncRejectButton() {
   const reject = document.querySelector('#mod-body [data-act="reject"]');
-  if (reject) reject.disabled = mod.busy || !mod.reason;
+  if (reject) reject.disabled = mod.busy || (!mod.reason && current()?.kind !== "veto_pattern");
 }
 
 function renderModeration() {

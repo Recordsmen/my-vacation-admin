@@ -45,7 +45,8 @@ const FORMAT_LABELS = { collage: "Collage", film: "Film", stickers: "Stickers" }
 const mod = {
   env: readJson(localStorage, MOD_ENV_KEY) === "dev" ? "dev" : "prod",
   kind: "post",
-  sub: "queue", // "queue" | "reports"
+  sub: "queue", // "queue" | "reports" | "purchases"
+  purchases: null, // { events, subs } from the server; null while loading
   queues: {}, // kind -> open items, in the server's order (priority first, then oldest)
   settings: {}, // kind -> "pre" | "auto"
   reports: null, // open reports; null while loading
@@ -206,10 +207,47 @@ async function refreshModeration() {
     mod.status = prefs.demo ? "Demo data: decisions stay on this page." : "";
   }
   mod.reports = null;
+  mod.purchases = null;
   mod.busy = false;
   clampIndex();
   renderModeration();
   if (mod.sub === "reports") loadReports();
+  if (mod.sub === "purchases") loadPurchases();
+}
+
+// Store sales and trials. The stores' own notifications (store_events) include people without an account, who
+// never prove a purchase to the server; /admin/purchases lists the subscriptions some account proved. No buyer is shown:
+// the server keeps no account id or store token in these answers.
+let modPurchaseSeq = 0;
+const DEMO_PURCHASES = {
+  events: [
+    { subscription: "Q2x9e1Abc0", platform: "ios", productId: "plus_yearly", plan: "yearly", status: "expired", trial: true, sandbox: false, willRenew: false, claimed: false, receivedAt: Date.now() - 864e5 },
+    { subscription: "Q2x9e1Abc0", platform: "ios", productId: "plus_yearly", plan: "yearly", status: "trial", trial: true, sandbox: false, willRenew: false, claimed: false, receivedAt: Date.now() - 2 * 864e5 },
+    { subscription: "Pz81kLmn42", platform: "android", productId: "plus_monthly", plan: "monthly", status: "active", trial: false, sandbox: true, willRenew: true, claimed: true, receivedAt: Date.now() - 3 * 864e5 },
+  ],
+  subs: [
+    { platform: "android", productId: "plus_monthly", plan: "monthly", status: "active", trial: false, sandbox: true, willRenew: true, expiresAt: Date.now() + 27 * 864e5, verifiedAt: Date.now() - 3 * 864e5, updatedAt: Date.now() - 3 * 864e5 },
+  ],
+};
+
+async function loadPurchases() {
+  const seq = ++modPurchaseSeq;
+  mod.purchases = null;
+  renderModeration();
+  let data;
+  try {
+    data = prefs.demo ? DEMO_PURCHASES : {
+      events: await modApi("/admin/store-events?limit=200"),
+      subs: await modApi("/admin/purchases?limit=100"),
+    };
+  } catch (e) {
+    data = { events: [], subs: [] };
+    mod.status = modErrorText(e);
+    mod.error = true;
+  }
+  if (seq !== modPurchaseSeq) return;
+  mod.purchases = data;
+  renderModeration();
 }
 
 async function loadReports() {
@@ -250,6 +288,7 @@ function selectKind(kind) {
 function selectSub(sub) {
   mod.sub = sub;
   if (sub === "reports" && mod.reports === null) loadReports();
+  if (sub === "purchases" && mod.purchases === null) loadPurchases();
   renderModeration();
 }
 
@@ -447,7 +486,8 @@ function kindTabsHtml() {
       + `<span class="count">${(mod.queues[key] || []).length}</span></button>`;
   }).join("");
   const reports = `<button role="tab" data-sub="reports" aria-selected="${mod.sub === "reports"}"${mod.sub === "reports" ? ' class="active"' : ""}>Reports</button>`;
-  return `<div class="seg" role="group" aria-label="Kinds">${tabs}${reports}</div>`;
+  const purchases = `<button role="tab" data-sub="purchases" aria-selected="${mod.sub === "purchases"}"${mod.sub === "purchases" ? ' class="active"' : ""}>Purchases</button>`;
+  return `<div class="seg" role="group" aria-label="Kinds">${tabs}${reports}${purchases}</div>`;
 }
 
 function modesHtml() {
@@ -557,6 +597,46 @@ function reportsHtml() {
     </table></div>`;
 }
 
+function purchasesHtml() {
+  const p = mod.purchases;
+  if (p === null) return `<div class="empty-state">Loading purchases…</div>`;
+  const when = (ms) => (ms ? relDate(new Date(ms).toISOString()) : "—");
+  const kind = (e) => (e.sandbox ? "Test (sandbox)" : "Real");
+  const what = (e) => `${esc(human(e.plan || e.productId))}${e.trial ? " · trial" : ""}`;
+  // One line per subscription: its latest event (the list is newest first).
+  const latest = new Map();
+  p.events.forEach((e) => { if (!latest.has(e.subscription)) latest.set(e.subscription, e); });
+  const subsList = [...latest.values()];
+  const real = subsList.filter((e) => !e.sandbox);
+  const paying = real.filter((e) => !e.trial && ["active", "grace"].includes(e.status)).length;
+  const trials = real.filter((e) => e.trial && e.status === "trial").length;
+  const summary = `<p class="card-sub">Real subscriptions: <b>${fmt(real.length)}</b> · paying now <b>${fmt(paying)}</b> · in a free trial <b>${fmt(trials)}</b>. Test purchases are listed but not counted. Buyers are not known: the server keeps no account or store id here.</p>`;
+  const eventRows = p.events.map((e) => `<tr>
+      <td>${when(e.receivedAt)}</td>
+      <td>${esc(e.platform === "ios" ? "iOS" : "Android")}</td>
+      <td>${what(e)}</td>
+      <td>${esc(human(e.status))}</td>
+      <td>${e.willRenew === null || e.willRenew === undefined ? "—" : e.willRenew ? "Renews" : "Won't renew"}</td>
+      <td>${kind(e)}</td>
+      <td>${e.claimed ? "Account" : "No account"}</td>
+      <td><code>${esc(e.subscription)}</code></td>
+    </tr>`).join("");
+  const events = p.events.length
+    ? `<div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Received</th><th>Store</th><th>Plan</th><th>Status</th><th>Renewal</th><th>Kind</th><th>Linked</th><th>Subscription</th></tr></thead>
+        <tbody>${eventRows}</tbody></table></div>`
+    : `<div class="empty-state">No store notifications yet. They appear here as the App Store and Google Play send them.</div>`;
+  const subRows = p.subs.map((s) => `<tr>
+      <td>${esc(s.platform === "ios" ? "iOS" : "Android")}</td><td>${what(s)}</td><td>${esc(human(s.status))}</td>
+      <td>${kind(s)}</td><td>${when(s.expiresAt)}</td><td>${when(s.updatedAt)}</td></tr>`).join("");
+  const subs = p.subs.length
+    ? `<div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Store</th><th>Plan</th><th>Status</th><th>Kind</th><th>Ends</th><th>Updated</th></tr></thead>
+        <tbody>${subRows}</tbody></table></div>`
+    : `<div class="empty-state">No account has proved a subscription yet (solo users never do; see the notifications above).</div>`;
+  return `${summary}<h3 class="card-title">Store notifications</h3>${events}<h3 class="card-title">Proved by an account</h3>${subs}`;
+}
+
 function syncRejectButton() {
   const reject = document.querySelector('#mod-body [data-act="reject"]');
   if (reject) reject.disabled = mod.busy || (!mod.reason && current()?.kind !== "veto_pattern");
@@ -579,7 +659,7 @@ function renderModeration() {
   status.classList.toggle("err", mod.error);
   $("#mod-kinds").innerHTML = kindTabsHtml();
   $("#mod-modes").innerHTML = modesHtml();
-  $("#mod-body").innerHTML = mod.sub === "reports" ? reportsHtml() : queueHtml();
+  $("#mod-body").innerHTML = mod.sub === "reports" ? reportsHtml() : mod.sub === "purchases" ? purchasesHtml() : queueHtml();
   syncRejectButton();
 }
 

@@ -26,7 +26,9 @@ async function refreshRoadmap() {
       rm.data = rm.demo;
     } else {
       const res = await fetch(`${MV_CONFIG.moderationApi.prod}/admin/roadmap`, { headers: { Authorization: `Bearer ${auth.token}` } });
-      if (res.status === 401) throw new Error("This Google account isn’t an admin.");
+      const who = auth.email || "This Google account";
+      if (res.status === 401) throw new Error(`${who} isn’t an admin on the server (MV_ADMIN_EMAILS).`);
+      if (res.status === 429) throw new Error(`Too many refused requests from this network, so the server is pausing them for up to an hour. Usually it means ${who} isn’t an admin: sign in with the admin account.`);
       if (!res.ok) throw new Error(`The server answered ${res.status}.`);
       rm.data = await res.json();
     }

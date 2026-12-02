@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=0c113237" />
+  <link rel="stylesheet" href="styles.css?v=a91b32da" />
   <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
 <body>
@@ -23,6 +23,7 @@
       <button data-tab="analytics" role="tab">Analytics</button>
       <button data-tab="crashes" role="tab">Crashes</button>
       <button data-tab="moderation" role="tab">Moderation<span id="mod-badge" class="tab-badge" hidden></span></button>
+      <button data-tab="roadmap" role="tab">Roadmap</button>
     </nav>
     <div class="topbar-actions">
       <label class="switch" title="Fill every card from bundled fake data">
@@ -37,7 +38,7 @@
   </header>
 
   <div id="demo-banner" class="demo-banner" hidden>
-    <strong>Demo data</strong> — every number and queue item on this page is fake, from <code>demo-data.json</code> and <code>demo-moderation.json</code>. Switch “Demo data” off to see real data.
+    <strong>Demo data</strong> — every number and queue item on this page is fake, from <code>demo-data.json</code>, <code>demo-moderation.json</code> and <code>demo-roadmap.json</code>. Switch “Demo data” off to see real data.
   </div>
 
   <section id="filters" class="filters" aria-label="Filters">
@@ -78,6 +79,10 @@
     <div id="mod-body"><!-- queue or reports, from moderation.js --></div>
   </section>
 
+  <section id="roadmap" class="roadmap" aria-label="Roadmap" hidden>
+    <div id="roadmap-body"><!-- from roadmap.js --></div>
+  </section>
+
   <main id="dashboard" class="dashboard">
     <div id="signin-hint" class="notice" hidden>
       Sign in with the Google account that owns the Firebase project to load real data, or switch on demo data.
@@ -94,9 +99,10 @@
     Data: GA4 Data API (Firebase Analytics) · Crashlytics BigQuery export. Your Google token stays in this tab; the page holds no keys.
   </footer>
 
-  <script src="config.js?v=0c113237"></script>
-  <script src="sources.js?v=0c113237"></script>
-  <script src="app.js?v=0c113237"></script>
-  <script src="moderation.js?v=0c113237"></script>
+  <script src="config.js?v=a91b32da"></script>
+  <script src="sources.js?v=a91b32da"></script>
+  <script src="app.js?v=a91b32da"></script>
+  <script src="moderation.js?v=a91b32da"></script>
+  <script src="roadmap.js?v=a91b32da"></script>
 </body>
 </html>

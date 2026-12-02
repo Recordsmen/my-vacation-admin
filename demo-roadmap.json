@@ -1,0 +1,25 @@
+{
+  "updated": "2026-01-15",
+  "headline": "Demo plan: every item here is made up, so the tab can be checked without signing in.",
+  "lanes": [
+    { "id": "now", "title": "Now", "when": "This month" },
+    { "id": "next", "title": "Next", "when": "Next quarter" },
+    { "id": "later", "title": "Later", "when": "This year" }
+  ],
+  "areas": { "release": "Release", "growth": "Growth", "core": "Core loop", "money": "Money", "social": "Social", "platform": "Platforms", "ops": "Ops" },
+  "items": [
+    { "id": "D1", "lane": "now", "status": "in_progress", "area": "release", "owner": "Claude", "title": "Example release in review", "summary": "A release waiting for store review in both stores.", "next": "Release by hand after approval.", "links": [{ "label": "Example link", "url": "https://example.com" }] },
+    { "id": "D2", "lane": "now", "status": "blocked", "area": "release", "owner": "Alex", "title": "Example blocked step", "summary": "Waiting on something outside the team.", "next": "The one thing that unblocks it." },
+    { "id": "D3", "lane": "now", "status": "decision", "area": "growth", "owner": "Alex", "title": "Example decision", "summary": "A built feature behind a flag that needs a go or wait.", "next": "Decide go or wait." },
+    { "id": "D4", "lane": "now", "status": "planned", "area": "ops", "owner": "Claude", "title": "Example ops task", "summary": "Dashboard plumbing so the new cards fill in." },
+    { "id": "D5", "lane": "next", "status": "planned", "area": "platform", "title": "Example platform", "summary": "A new screen size or device." },
+    { "id": "D6", "lane": "next", "status": "planned", "area": "core", "title": "Example camera idea", "summary": "A small addition to the core loop." },
+    { "id": "D7", "lane": "next", "status": "planned", "area": "social", "title": "Example social follow-up", "summary": "The second version of a social feature." },
+    { "id": "D8", "lane": "later", "status": "planned", "area": "money", "title": "Example premium idea", "summary": "Something people could pay for." },
+    { "id": "D9", "lane": "later", "status": "parked", "area": "money", "title": "Example parked idea", "summary": "Looked at and postponed." }
+  ],
+  "shipped": [
+    { "version": "2.0", "date": "2026-01", "items": ["Example feature A", "Example feature B"] },
+    { "version": "1.0", "date": "2025-12", "items": ["Example first release", "Example core loop"] }
+  ]
+}

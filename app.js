@@ -173,6 +173,7 @@ async function onToken(resp) {
   syncControls();
   load();
   refreshModeration();
+  refreshRoadmap();
 }
 
 // Sessions saved before `missing` existed: ask Google which scopes the token has.
@@ -194,6 +195,7 @@ function signOut() {
   syncControls();
   load();
   refreshModeration();
+  refreshRoadmap();
 }
 
 // ── Loading ──────────────────────────────────────────────────────────────────
@@ -477,7 +479,7 @@ function render(m, errors, range) {
 
 // ── Controls ─────────────────────────────────────────────────────────────────
 
-const TABS = ["analytics", "crashes", "moderation"];
+const TABS = ["analytics", "crashes", "moderation", "roadmap"];
 
 // Shows the active section: Analytics and Crashes are two parts of the dashboard, Moderation is its own view.
 function syncTabs() {
@@ -487,10 +489,11 @@ function syncTabs() {
     b.classList.toggle("active", on);
     b.setAttribute("aria-selected", String(on));
   });
-  const moderating = prefs.tab === "moderation";
-  $("#filters").hidden = moderating;
-  $("#dashboard").hidden = moderating;
+  const moderating = prefs.tab === "moderation", planning = prefs.tab === "roadmap";
+  $("#filters").hidden = moderating || planning;
+  $("#dashboard").hidden = moderating || planning;
   $("#moderation").hidden = !moderating;
+  $("#roadmap").hidden = !planning;
   const analytics = $("#cards"), crashes = $("#cards-crashes");
   if (analytics) analytics.hidden = prefs.tab !== "analytics";
   if (crashes) crashes.hidden = prefs.tab !== "crashes";
@@ -501,11 +504,13 @@ function setTab(tab) {
   savePrefs();
   syncTabs();
   if (tab === "moderation") refreshModeration();
+  else if (tab === "roadmap") refreshRoadmap();
   else load();
 }
 
 function refreshCurrent() {
   if (prefs.tab === "moderation") refreshModeration();
+  else if (prefs.tab === "roadmap") refreshRoadmap();
   else load();
 }
 
@@ -559,7 +564,7 @@ function wire() {
     savePrefs(); syncControls(); load();
   });
   $("#qa-toggle").addEventListener("change", (e) => { prefs.includeQa = e.target.checked; savePrefs(); load(); });
-  $("#demo-toggle").addEventListener("change", (e) => { prefs.demo = e.target.checked; savePrefs(); syncControls(); load(); refreshModeration(); });
+  $("#demo-toggle").addEventListener("change", (e) => { prefs.demo = e.target.checked; savePrefs(); syncControls(); load(); refreshModeration(); refreshRoadmap(); });
   $("#tabs").addEventListener("click", (e) => { const t = e.target.closest("button[data-tab]"); if (t) setTab(t.dataset.tab); });
   $("#btn-refresh").addEventListener("click", refreshCurrent);
   $("#btn-signin").addEventListener("click", signIn);
@@ -572,4 +577,4 @@ syncControls();
 initAuth();
 checkScopes();
 syncTabs();
-if (prefs.tab !== "moderation") load(); // the Moderation tab starts itself in moderation.js
+if (prefs.tab !== "moderation" && prefs.tab !== "roadmap") load(); // Moderation and Roadmap start themselves

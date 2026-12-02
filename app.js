@@ -69,6 +69,10 @@ function human(key) {
 function language(code) {
   try { return langNames?.of(code) || code; } catch { return code; }
 }
+const regionNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+function regionName(code) {
+  try { return regionNames?.of(code) || code; } catch { return code; }
+}
 // share_completed.target is a package id / iOS activity type, or "system".
 const TARGETS = {
   "com.instagram.android": "Instagram", "com.burbn.instagram.shareextension": "Instagram",
@@ -276,10 +280,10 @@ function toplineHtml(t) {
 
 // Bars share one scale, the biggest step: an open funnel can grow from one step to the next (people who
 // installed before the range still create and open trips in it), and then "% of prev" means nothing.
-function funnelHtml(steps) {
+function funnelHtml(steps, stages = FUNNEL) {
   const max = Math.max(1, ...steps.map((s) => s.users));
   return `<div class="funnel">${steps.map((s, i) => {
-    const meta = FUNNEL.find((f) => f.key === s.key);
+    const meta = stages.find((f) => f.key === s.key);
     const prev = i ? steps[i - 1].users : null;
     return `<div class="funnel-row" title="${esc(meta.label)}: ${nf.format(s.users)} users">
       <span class="funnel-label">${esc(meta.label)}<small><code>${esc(s.key)}</code></small></span>
@@ -364,6 +368,52 @@ function crashPlatformHtml(p, data) {
   </div>`;
 }
 
+// ── Feed, passport, onboarding, safety ───────────────────────────────────────
+
+const tile = (label, value) => `<div class="tile"><span class="tile-label">${label}</span><span class="tile-value">${fmt(value || 0)}</span></div>`;
+const tiles = (...items) => `<div class="tiles" style="grid-template-columns: repeat(${items.length}, 1fr)">${items.join("")}</div>`;
+const noUsers = (funnel) => funnel.every((s) => !s.users);
+
+const REPORT_REASONS = ["child_risk", "nudity", "violence_hate", "harassment", "spam_ad", "private_info", "no_consent", "other"];
+const REPORT_LABEL = {
+  child_risk: "Child risk", nudity: "Nudity", violence_hate: "Violence or hate", harassment: "Harassment",
+  spam_ad: "Spam or ads", private_info: "Private info", no_consent: "No consent", other: "Other",
+};
+const SUBMIT_LABEL = { gallery_photo: "Gallery photo", profile: "Profile not set up", rules: "Rules not agreed", too_young: "Too young for the Feed" };
+const AGE_LABEL = { under_13: "Under 13", "13_15": "13 to 15", "16_plus": "16 or older" };
+const NEXT_LABEL = { home: "My Vacations", feed: "The Feed" };
+const TOGGLE_LABEL = { "1": "Switched on", "0": "Switched off" };
+const PROMPT_LABEL = { "1": "Collect stamps", "0": "Not now" };
+
+function feedHtml(f) {
+  return funnelHtml(f.funnel, FEED_FUNNEL)
+    + `<h4>Posts submitted</h4>` + barList(f.submits, { order: ["collage", "film", "stickers"] })
+    + `<h4>Submits held back</h4>` + barList(f.blocked, { order: Object.keys(SUBMIT_LABEL), label: (k) => SUBMIT_LABEL[k] || human(k) });
+}
+
+function safetyHtml(s) {
+  const reason = (k) => REPORT_LABEL[k] || human(k);
+  return tiles(tile("Blocks", s.blocks))
+    + `<h4>Post reports</h4>` + barList(s.postReports, { order: REPORT_REASONS, label: reason })
+    + `<h4>Profile reports</h4>` + barList(s.profileReports, { order: REPORT_REASONS, label: reason })
+    + `<h4>Age gate</h4>` + barList(s.ageGate, { order: Object.keys(AGE_LABEL), label: (k) => AGE_LABEL[k] || human(k) })
+    + `<h4>Group veto</h4>` + barList(s.groupVeto, { order: ["me", "my_child"] });
+}
+
+function passportHtml(p) {
+  const top = Object.fromEntries(Object.entries(p.stamps).sort((a, b) => b[1] - a[1]).slice(0, 10));
+  return tiles(tile("Passport opened", p.opened))
+    + `<h4>Top countries stamped</h4>` + barList(top, { label: regionName })
+    + `<h4>Stamps switch</h4>` + barList(p.toggles, { order: ["1", "0"], label: (k) => TOGGLE_LABEL[k] || human(k) })
+    + `<h4>First-trip prompt</h4>` + barList(p.prompts, { order: ["1", "0"], label: (k) => PROMPT_LABEL[k] || human(k) });
+}
+
+function onboardingHtml(o) {
+  return funnelHtml(o.steps, ONBOARDING_STEPS)
+    + tiles(tile("Seal pressed", o.sealPressed), tile("Started a trip", o.startTrip))
+    + `<h4>Landed on, after onboarding</h4>` + barList(o.done, { order: Object.keys(NEXT_LABEL), label: (k) => NEXT_LABEL[k] || human(k) });
+}
+
 function storeHtml() {
   return `<div class="store-grid">
     <div class="store"><h3>App Store</h3><span class="not-connected">Not connected</span>
@@ -403,6 +453,18 @@ function render(m, errors, range) {
     card("Countries", m.countries ? barList(m.countries, { label: String }) : "", { span: 6, key: "countries", errors, empty: isEmpty(m.countries), sub: "Active users by country (GA4, from the IP)." }),
     card("App languages", m.languages ? barList(m.languages, { label: language }) : "", { span: 6, key: "languages", errors, empty: isEmpty(m.languages), sub: "Active users by app_language." }),
     card("Vacation types", m.vacationTypes ? barList(m.vacationTypes) : "", { span: 6, key: "vacationTypes", errors, empty: isEmpty(m.vacationTypes), sub: "Vacations created by type." }),
+    card("Feed", m.feed ? feedHtml(m.feed) : "", { span: 7, key: "feed", errors,
+      empty: m.feed && noUsers(m.feed.funnel) && isEmpty(m.feed.submits) && isEmpty(m.feed.blocked),
+      sub: "Users who fired each step’s event in the range (an open funnel). Posts submitted and held back below." }),
+    card("Onboarding", m.onboarding ? onboardingHtml(m.onboarding) : "", { span: 5, key: "onboarding", errors,
+      empty: m.onboarding && noUsers(m.onboarding.steps),
+      sub: "First launch: users who reached each screen, then the seal, the first trip and where onboarding ended." }),
+    card("Passport", m.passport ? passportHtml(m.passport) : "", { span: 6, key: "passport", errors,
+      empty: m.passport && !m.passport.opened && isEmpty(m.passport.stamps) && isEmpty(m.passport.toggles) && isEmpty(m.passport.prompts),
+      sub: "Feed passport: screen opens, new stamps by country (top 10), the switch and the first-trip prompt." }),
+    card("Safety", m.safety ? safetyHtml(m.safety) : "", { span: 6, key: "safety", errors,
+      empty: m.safety && !m.safety.blocks && [m.safety.postReports, m.safety.profileReports, m.safety.ageGate, m.safety.groupVeto].every(isEmpty),
+      sub: "Post and profile reports, blocks, the age gate and group vetoes. Comment reports are not logged in the app yet, so they are not counted." }),
     card("Store numbers", storeHtml(), { span: 12, data: false }),
   ].join("");
   for (const [id, html] of [["cards", analyticsHtml], ["cards-crashes", crashesHtml]]) {

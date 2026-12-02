@@ -144,6 +144,126 @@
       "backup_snapshot_completed": 130,
       "backup_snapshot_failed": 4,
       "backup_disabled": 2
+    },
+    "feed": {
+      "funnel": [
+        {
+          "key": "feed_open",
+          "users": 880
+        },
+        {
+          "key": "post_view",
+          "users": 610
+        },
+        {
+          "key": "post_seal",
+          "users": 290
+        },
+        {
+          "key": "comment_send",
+          "users": 176
+        }
+      ],
+      "submits": {
+        "collage": 118,
+        "film": 41,
+        "stickers": 57
+      },
+      "blocked": {
+        "gallery_photo": 13,
+        "profile": 8,
+        "rules": 5,
+        "too_young": 2
+      }
+    },
+    "safety": {
+      "postReports": {
+        "child_risk": 2,
+        "nudity": 7,
+        "violence_hate": 3,
+        "harassment": 12,
+        "spam_ad": 19,
+        "private_info": 4,
+        "no_consent": 5,
+        "other": 6
+      },
+      "profileReports": {
+        "nudity": 1,
+        "harassment": 3,
+        "spam_ad": 4,
+        "other": 2
+      },
+      "blocks": 27,
+      "ageGate": {
+        "under_13": 4,
+        "13_15": 33,
+        "16_plus": 409
+      },
+      "groupVeto": {
+        "me": 17,
+        "my_child": 9
+      }
+    },
+    "passport": {
+      "opened": 236,
+      "stamps": {
+        "DE": 39,
+        "US": 31,
+        "IT": 21,
+        "FR": 17,
+        "ES": 14,
+        "GB": 12,
+        "PL": 9,
+        "UA": 8,
+        "IL": 6,
+        "BR": 5
+      },
+      "toggles": {
+        "0": 11,
+        "1": 84
+      },
+      "prompts": {
+        "0": 69,
+        "1": 52
+      }
+    },
+    "onboarding": {
+      "steps": [
+        {
+          "key": "1",
+          "users": 612
+        },
+        {
+          "key": "2",
+          "users": 548
+        },
+        {
+          "key": "3",
+          "users": 497
+        },
+        {
+          "key": "4",
+          "users": 461
+        },
+        {
+          "key": "5",
+          "users": 433
+        },
+        {
+          "key": "6",
+          "users": 408
+        },
+        {
+          "key": "7",
+          "users": 391
+        }
+      ],
+      "sealPressed": 318,
+      "startTrip": 214,
+      "done": {
+        "home": 232,
+        "feed": 152
+      }
     }
   },
   "ios": {
@@ -291,6 +411,125 @@
       "backup_snapshot_completed": 104,
       "backup_snapshot_failed": 3,
       "backup_disabled": 1
+    },
+    "feed": {
+      "funnel": [
+        {
+          "key": "feed_open",
+          "users": 610
+        },
+        {
+          "key": "post_view",
+          "users": 402
+        },
+        {
+          "key": "post_seal",
+          "users": 188
+        },
+        {
+          "key": "comment_send",
+          "users": 119
+        }
+      ],
+      "submits": {
+        "collage": 74,
+        "film": 26,
+        "stickers": 33
+      },
+      "blocked": {
+        "gallery_photo": 9,
+        "profile": 6,
+        "rules": 4,
+        "too_young": 1
+      }
+    },
+    "safety": {
+      "postReports": {
+        "child_risk": 1,
+        "nudity": 5,
+        "violence_hate": 2,
+        "harassment": 8,
+        "spam_ad": 13,
+        "private_info": 3,
+        "no_consent": 3,
+        "other": 4
+      },
+      "profileReports": {
+        "harassment": 2,
+        "spam_ad": 3,
+        "other": 1
+      },
+      "blocks": 18,
+      "ageGate": {
+        "under_13": 2,
+        "13_15": 19,
+        "16_plus": 287
+      },
+      "groupVeto": {
+        "me": 11,
+        "my_child": 6
+      }
+    },
+    "passport": {
+      "opened": 161,
+      "stamps": {
+        "US": 27,
+        "DE": 22,
+        "GB": 19,
+        "IT": 13,
+        "FR": 10,
+        "ES": 8,
+        "PL": 4,
+        "UA": 3,
+        "IL": 3,
+        "BR": 2
+      },
+      "toggles": {
+        "0": 8,
+        "1": 58
+      },
+      "prompts": {
+        "0": 47,
+        "1": 37
+      }
+    },
+    "onboarding": {
+      "steps": [
+        {
+          "key": "1",
+          "users": 421
+        },
+        {
+          "key": "2",
+          "users": 378
+        },
+        {
+          "key": "3",
+          "users": 344
+        },
+        {
+          "key": "4",
+          "users": 317
+        },
+        {
+          "key": "5",
+          "users": 296
+        },
+        {
+          "key": "6",
+          "users": 281
+        },
+        {
+          "key": "7",
+          "users": 268
+        }
+      ],
+      "sealPressed": 219,
+      "startTrip": 141,
+      "done": {
+        "home": 161,
+        "feed": 107
+      }
     }
   },
   "crashes": {

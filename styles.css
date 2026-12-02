@@ -140,6 +140,7 @@ body.loading .cards { opacity: .45; pointer-events: none; }
 .card:has(.crash-col) > .card-head, .card:has(.crash-col) > .card-sub, .card:has(.crash-col) > .card-error { grid-column: 1 / -1; }
 .crash-col h3 { font-size: 16px; margin: 16px 0 8px; }
 .crash-col h4 { font-size: 14px; margin: 16px 0 6px; color: var(--muted); }
+.card h4 { font-size: 14px; margin: 16px 0 6px; color: var(--muted); }
 .table-wrap { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }

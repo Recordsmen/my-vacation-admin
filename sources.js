@@ -20,6 +20,10 @@
  *   groups       { group_trip_created, group_join_requested, group_join_decided, group_revealed }
  *   film         { trip_film_created, trip_film_shared, trip_film_saved }
  *   backup       { backup_enabled, backup_snapshot_completed, backup_snapshot_failed, backup_disabled }
+ *   feed         { funnel: [{ key, users }] (FEED_FUNNEL), submits { <format>: posts }, blocked { <reason>: count } }
+ *   safety       { postReports, profileReports, groupVeto { <reason>: count }, ageGate { <outcome>: count }, blocks: count }
+ *   passport     { opened: count, stamps { <country>: count }, toggles { <on 1|0>: count }, prompts { <collect 1|0>: count } }
+ *   onboarding   { steps: [{ key, users }] (ONBOARDING_STEPS), sealPressed, startTrip, done { <next>: count } }
  *   vacationTypes{ <type>: vacations }
  *   crashes      { android|ios: { versions:[{version, activeUsers, crashedUsers}],
  *                                 issues:[{id, title, subtitle, type, events, users, lastSeen}] } }
@@ -42,6 +46,25 @@ const PLUS_EVENTS = ["paywall_shown", "purchase_started", "purchase_completed", 
 const GROUP_EVENTS = ["group_trip_created", "group_join_requested", "group_join_decided", "group_revealed"];
 const FILM_EVENTS = ["trip_film_created", "trip_film_shared", "trip_film_saved"];
 const BACKUP_EVENTS = ["backup_enabled", "backup_snapshot_completed", "backup_snapshot_failed", "backup_disabled"];
+
+// The Feed (feed-client 2a–2d): an open funnel like FUNNEL, from opening the Feed to sending a comment.
+const FEED_FUNNEL = [
+  { key: "feed_open", label: "Opened the Feed" },
+  { key: "post_view", label: "Opened a post" },
+  { key: "post_seal", label: "Sealed a post" },
+  { key: "comment_send", label: "Sent a comment" },
+];
+
+// First-launch onboarding, in screen order (`step` = 1 to 7 in onboarding_step).
+const ONBOARDING_STEPS = [
+  { key: "1", label: "Hook" },
+  { key: "2", label: "Shot (sample photo)" },
+  { key: "3", label: "Seal" },
+  { key: "4", label: "Countdown" },
+  { key: "5", label: "Fast-forward" },
+  { key: "6", label: "Reveal" },
+  { key: "7", label: "Personal" },
+];
 
 async function eventCounts(ctx, names) {
   const ev = tally(await runReport(ctx, { dimensions: ["eventName"], metrics: ["eventCount"], eventNames: names }));
@@ -224,6 +247,47 @@ const GA_SECTIONS = {
 
   async vacationTypes(ctx) {
     return tally(await runReport(ctx, { dimensions: ["customEvent:type"], metrics: ["eventCount"], eventNames: ["vacation_created"] }));
+  },
+
+  // Feed: users per funnel step, posts submitted by format, submits held back by reason.
+  async feed(ctx) {
+    const users = tally(await runReport(ctx, { dimensions: ["eventName"], metrics: ["totalUsers"], eventNames: FEED_FUNNEL.map((s) => s.key) }));
+    const submits = tally(await runReport(ctx, { dimensions: ["customEvent:format"], metrics: ["eventCount"], eventNames: ["post_submit"] }));
+    const blocked = tally(await runReport(ctx, { dimensions: ["customEvent:reason"], metrics: ["eventCount"], eventNames: ["post_submit_blocked"] }));
+    return { funnel: FEED_FUNNEL.map((s) => ({ key: s.key, users: users[s.key] || 0 })), submits, blocked };
+  },
+
+  // Safety: reports (posts, profiles) by reason, blocks, the age gate, group vetoes. Comment reports aren't logged.
+  async safety(ctx) {
+    const byReason = async (eventName) => tally(await runReport(ctx, { dimensions: ["customEvent:reason"], metrics: ["eventCount"], eventNames: [eventName] }));
+    const postReports = await byReason("post_report");
+    const profileReports = await byReason("profile_report");
+    const blocks = (await eventCounts(ctx, ["user_block"])).user_block;
+    const ageGate = tally(await runReport(ctx, { dimensions: ["customEvent:outcome"], metrics: ["eventCount"], eventNames: ["age_gate"] }));
+    const groupVeto = await byReason("group_veto");
+    return { postReports, profileReports, blocks, ageGate, groupVeto };
+  },
+
+  // Passport: screen opens, new stamps by country, the switch, the first-trip prompt.
+  async passport(ctx) {
+    const opened = (await eventCounts(ctx, ["passport_open"])).passport_open;
+    const stamps = tally(await runReport(ctx, { dimensions: ["customEvent:country"], metrics: ["eventCount"], eventNames: ["passport_stamp_new"] }));
+    const toggles = tally(await runReport(ctx, { dimensions: ["customEvent:on"], metrics: ["eventCount"], eventNames: ["passport_toggle"] }));
+    const prompts = tally(await runReport(ctx, { dimensions: ["customEvent:collect"], metrics: ["eventCount"], eventNames: ["passport_prompt_answer"] }));
+    return { opened, stamps, toggles, prompts };
+  },
+
+  // Onboarding: users who reached each screen (the drop-off), the seal, the first trip, where it ended.
+  async onboarding(ctx) {
+    const reached = tally(await runReport(ctx, { dimensions: ["customEvent:step"], metrics: ["totalUsers"], eventNames: ["onboarding_step"] }));
+    const ev = await eventCounts(ctx, ["onboarding_seal_pressed", "onboarding_start_trip"]);
+    const done = tally(await runReport(ctx, { dimensions: ["customEvent:next"], metrics: ["eventCount"], eventNames: ["onboarding_done"] }));
+    return {
+      steps: ONBOARDING_STEPS.map((s) => ({ key: s.key, users: reached[s.key] || 0 })),
+      sealPressed: ev.onboarding_seal_pressed || 0,
+      startTrip: ev.onboarding_start_trip || 0,
+      done,
+    };
   },
 };
 

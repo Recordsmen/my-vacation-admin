@@ -58,6 +58,10 @@ needs `http://localhost:8791` in the OAuth client's authorized JavaScript origin
    | Event | `slot`, `source`, `reason`, `kind`, `target`, `style`, `type` |
    | User  | `app_language`, `qa` |
 
+   Feed, passport and onboarding cards need these event dimensions too (register them before the cards
+   show numbers): `format`, `step`, `next`, `outcome`, `country`, `on`, `collect`. Until then the
+   card says which one is missing.
+
    Optional (not used by cards yet): `planned_days`, `reminders_on`, `day_index`,
    `early`, `days`, `photos`, `skipped_animation`, `action`; user `vacations_total`.
 6. **Crashlytics → BigQuery**: Firebase console → Project settings → Integrations →

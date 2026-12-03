@@ -45,7 +45,8 @@ const FORMAT_LABELS = { collage: "Collage", film: "Film", stickers: "Stickers" }
 const mod = {
   env: readJson(localStorage, MOD_ENV_KEY) === "dev" ? "dev" : "prod",
   kind: "post",
-  sub: "queue", // "queue" | "reports" | "purchases"
+  sub: "queue", // "queue" | "reports" | "purchases" | "invites"
+  invites: null, // { mode, list, fresh } for the Feed by invitation; null while loading
   purchases: null, // { events, subs } from the server; null while loading
   queues: {}, // kind -> open items, in the server's order (priority first, then oldest)
   settings: {}, // kind -> "pre" | "auto"
@@ -208,11 +209,97 @@ async function refreshModeration() {
   }
   mod.reports = null;
   mod.purchases = null;
+  mod.invites = null;
   mod.busy = false;
   clampIndex();
   renderModeration();
   if (mod.sub === "reports") loadReports();
   if (mod.sub === "purchases") loadPurchases();
+  if (mod.sub === "invites") loadInvites();
+}
+
+// The Feed by invitation (2026-12-03): the server's mode (invite = only accounts with a code, open = everyone) and the codes.
+// A code is redeemed in the app (Settings → Feed invite code); revoking it takes the Feed away from everyone who used it.
+let modInviteSeq = 0;
+const DEMO_INVITES = {
+  mode: "invite",
+  list: [
+    { code: "QX7M-4KPA", note: "Sam (sister)", maxUses: 1, uses: 1, createdAt: Date.now() - 2 * 864e5, revoked: false, people: ["sam.travels"] },
+    { code: "HT9D-2WNE", note: "Travel club", maxUses: 10, uses: 3, createdAt: Date.now() - 864e5, revoked: false, people: ["mia_on_road", "kofi", "3f9a2c1d"] },
+    { code: "BV4R-8CJS", note: "Old test", maxUses: 5, uses: 2, createdAt: Date.now() - 6 * 864e5, revoked: true, people: [] },
+  ],
+};
+
+async function loadInvites(fresh = null) {
+  const seq = ++modInviteSeq;
+  if (!fresh) { mod.invites = null; renderModeration(); }
+  let data;
+  try {
+    if (prefs.demo) {
+      data = { mode: DEMO_INVITES.mode, list: DEMO_INVITES.list };
+    } else {
+      const [access, list] = await Promise.all([modApi("/admin/feed/access"), modApi("/admin/feed/invites")]);
+      data = { mode: access.mode, list };
+    }
+  } catch (e) {
+    data = { mode: null, list: [] };
+    mod.status = modErrorText(e);
+    mod.error = true;
+  }
+  if (seq !== modInviteSeq) return;
+  mod.invites = { ...data, fresh };
+  renderModeration();
+}
+
+async function inviteAction(btn) {
+  const act = btn.dataset.inv;
+  if (act === "copy") {
+    try { await navigator.clipboard.writeText(btn.dataset.code); btn.textContent = "Copied"; } catch { /* the code is on screen */ }
+    return;
+  }
+  if (act === "mode") {
+    const mode = btn.dataset.mode;
+    if (mode === mod.invites?.mode) return;
+    const sure = mode === "open"
+      ? confirm("Let every account use the Feed on the server? The app still shows it only where Remote Config feed_enabled is on.")
+      : confirm("Only accounts with an invite code will get the Feed. Everyone else loses it at once.");
+    if (!sure) return;
+  }
+  if (act === "revoke" && !confirm(`Revoke ${btn.dataset.code}? Everyone who used it loses the Feed.`)) return;
+  if (prefs.demo) {
+    if (act === "mode") DEMO_INVITES.mode = btn.dataset.mode;
+    if (act === "revoke") DEMO_INVITES.list = DEMO_INVITES.list.map((i) => (i.code === btn.dataset.code ? { ...i, revoked: true, people: [] } : i));
+    if (act === "create") {
+      const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+      const pick = () => Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join("");
+      const code = `${pick()}-${pick()}`;
+      DEMO_INVITES.list = [{ code, note: $("#inv-note").value.trim(), maxUses: Number($("#inv-uses").value) || 1, uses: 0, createdAt: Date.now(), revoked: false, people: [] }, ...DEMO_INVITES.list];
+      return loadInvites(code);
+    }
+    return loadInvites();
+  }
+  btn.disabled = true;
+  try {
+    if (act === "mode") await modApi("/admin/feed/access", { method: "PUT", body: { mode: btn.dataset.mode } });
+    if (act === "revoke") await modApi(`/admin/feed/invites/${encodeURIComponent(btn.dataset.code)}/revoke`, { method: "POST" });
+    if (act === "create") {
+      const created = await modApi("/admin/feed/invites", {
+        method: "POST",
+        body: { note: $("#inv-note").value.trim(), maxUses: Math.max(1, Math.min(1000, Number($("#inv-uses").value) || 1)) },
+      });
+      mod.status = "";
+      mod.error = false;
+      return loadInvites(created.code);
+    }
+    mod.status = "";
+    mod.error = false;
+    await loadInvites();
+  } catch (e) {
+    mod.status = modErrorText(e);
+    mod.error = true;
+    btn.disabled = false;
+    renderModeration();
+  }
 }
 
 // Store sales and trials. The stores' own notifications (store_events) include people without an account, who
@@ -289,6 +376,7 @@ function selectSub(sub) {
   mod.sub = sub;
   if (sub === "reports" && mod.reports === null) loadReports();
   if (sub === "purchases" && mod.purchases === null) loadPurchases();
+  if (sub === "invites" && mod.invites === null) loadInvites();
   renderModeration();
 }
 
@@ -487,7 +575,8 @@ function kindTabsHtml() {
   }).join("");
   const reports = `<button role="tab" data-sub="reports" aria-selected="${mod.sub === "reports"}"${mod.sub === "reports" ? ' class="active"' : ""}>Reports</button>`;
   const purchases = `<button role="tab" data-sub="purchases" aria-selected="${mod.sub === "purchases"}"${mod.sub === "purchases" ? ' class="active"' : ""}>Purchases</button>`;
-  return `<div class="seg" role="group" aria-label="Kinds">${tabs}${reports}${purchases}</div>`;
+  const invites = `<button role="tab" data-sub="invites" aria-selected="${mod.sub === "invites"}"${mod.sub === "invites" ? ' class="active"' : ""}>Invites</button>`;
+  return `<div class="seg" role="group" aria-label="Kinds">${tabs}${reports}${purchases}${invites}</div>`;
 }
 
 function modesHtml() {
@@ -637,6 +726,49 @@ function purchasesHtml() {
   return `${summary}<h3 class="card-title">Store notifications</h3>${events}<h3 class="card-title">Proved by an account</h3>${subs}`;
 }
 
+function invitesHtml() {
+  const v = mod.invites;
+  if (v === null) return `<div class="empty-state">Loading invites…</div>`;
+  const modeBtn = (mode, label) => `<button data-inv="mode" data-mode="${mode}" class="${v.mode === mode ? "active" : ""}" aria-pressed="${v.mode === mode}">${label}</button>`;
+  const active = v.list.filter((i) => !i.revoked);
+  const people = active.reduce((n, i) => n + i.people.length, 0);
+  const head = `<section class="inv-head">
+      <div>
+        <h3 class="card-title">Who gets the Feed</h3>
+        <p class="card-sub">${v.mode === "invite"
+          ? `Only people with an invite code: <b>${fmt(people)}</b> ${people === 1 ? "account" : "accounts"} now. They type the code in the app: Settings → Feed invite code.`
+          : v.mode === "open" ? "Everyone with the app, wherever Remote Config feed_enabled is on." : "Unknown: the server didn't answer."}</p>
+      </div>
+      <div class="seg" role="group" aria-label="Feed access">${modeBtn("invite", "Invite only")}${modeBtn("open", "Everyone")}</div>
+    </section>`;
+  const fresh = v.fresh ? `<div class="inv-fresh" role="status">
+      <span>New code</span><code class="inv-code">${esc(v.fresh)}</code>
+      <button class="btn btn-ghost" data-inv="copy" data-code="${esc(v.fresh)}">Copy</button>
+      <span class="muted">Send it to the person; they type it in Settings → Feed invite code.</span>
+    </div>` : "";
+  const form = `<form class="inv-form" onsubmit="return false">
+      <label>For whom <input id="inv-note" maxlength="120" placeholder="e.g. Sam, travel club" /></label>
+      <label>Uses <input id="inv-uses" type="number" min="1" max="1000" value="1" /></label>
+      <button class="btn btn-primary" data-inv="create">Create code</button>
+    </form>`;
+  const rows = v.list.map((i) => `<tr class="${i.revoked ? "inv-revoked" : ""}">
+      <td><code class="inv-code">${esc(i.code)}</code></td>
+      <td>${esc(i.note) || '<span class="muted">—</span>'}</td>
+      <td class="num">${fmt(i.uses)} / ${fmt(i.maxUses)}</td>
+      <td>${i.people.length ? i.people.map((p) => `<span class="chip">${esc(p)}</span>`).join(" ") : '<span class="muted">nobody yet</span>'}</td>
+      <td>${relDate(new Date(i.createdAt).toISOString())}</td>
+      <td>${i.revoked ? '<span class="chip chip-report">Revoked</span>'
+        : `<button class="btn btn-ghost" data-inv="copy" data-code="${esc(i.code)}">Copy</button>
+           <button class="btn btn-ghost" data-inv="revoke" data-code="${esc(i.code)}">Revoke</button>`}</td>
+    </tr>`).join("");
+  const table = v.list.length
+    ? `<div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Code</th><th>For</th><th>Used</th><th>People</th><th>Created</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`
+    : `<div class="empty-state">No codes yet. Create one above and send it to the first person.</div>`;
+  return `${head}${fresh}${form}${table}`;
+}
+
 function syncRejectButton() {
   const reject = document.querySelector('#mod-body [data-act="reject"]');
   if (reject) reject.disabled = mod.busy || (!mod.reason && current()?.kind !== "veto_pattern");
@@ -659,12 +791,17 @@ function renderModeration() {
   status.classList.toggle("err", mod.error);
   $("#mod-kinds").innerHTML = kindTabsHtml();
   $("#mod-modes").innerHTML = modesHtml();
-  $("#mod-body").innerHTML = mod.sub === "reports" ? reportsHtml() : mod.sub === "purchases" ? purchasesHtml() : queueHtml();
+  $("#mod-body").innerHTML = mod.sub === "reports" ? reportsHtml() : mod.sub === "purchases" ? purchasesHtml()
+    : mod.sub === "invites" ? invitesHtml() : queueHtml();
   syncRejectButton();
 }
 
 function wireModeration() {
   const root = $("#moderation");
+  root.addEventListener("click", (e) => {
+    const inv = e.target.closest("button[data-inv]");
+    if (inv) { e.preventDefault(); if (!inv.disabled) inviteAction(inv); }
+  });
   root.addEventListener("click", (e) => {
     const t = e.target.closest("button[data-kind], button[data-sub], button[data-select], button[data-mode], button[data-env], button[data-act]");
     if (!t || t.disabled) return;

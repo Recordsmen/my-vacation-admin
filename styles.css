@@ -391,3 +391,21 @@ kbd { font: inherit; font-size: 11px; font-weight: 700; margin-left: 4px; paddin
   .rm-ver { flex-direction: row; align-items: center; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .rm-card, .rm-lane-now > header h2::before, .rm-loading span { animation: none; transition: none; } }
+
+/* Moderation → Invites (the Feed by invitation) */
+.inv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 16px; }
+.inv-head .card-sub { max-width: 640px; }
+.inv-fresh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 14px 16px; border-radius: 14px;
+  background: #FFF8E0; border: 1px solid #F0D58A; }
+.inv-fresh > span:first-child { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--day); }
+.inv-fresh .inv-code { font-size: 20px; }
+.inv-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; letter-spacing: .08em; background: var(--track); padding: 3px 8px; border-radius: 8px; }
+.inv-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.inv-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.inv-form input { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.inv-form input#inv-note { width: 260px; max-width: 70vw; }
+.inv-form input#inv-uses { width: 80px; }
+.inv-form input:focus { outline: none; border-color: var(--evening); box-shadow: 0 0 0 3px rgba(75, 71, 214, .15); }
+.inv-revoked td { color: var(--faint); }
+.inv-revoked .inv-code { text-decoration: line-through; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
